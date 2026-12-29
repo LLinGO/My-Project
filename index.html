@@ -130,6 +130,202 @@
   }
   .theme-toggle:active { transform: scale(0.95); }
 
+  /* 账单唤起按钮 —— 位于主题切换按钮下方，同级 */
+  .bill-toggle {
+    position: fixed;
+    top: 80px;
+    right: 22px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid var(--card-border);
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    z-index: 10;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.5s ease, background 0.5s ease, color 0.5s ease;
+  }
+  .bill-toggle:hover {
+    transform: translateY(-3px);
+    border-color: var(--vue-green);
+    box-shadow: 0 0 18px rgba(66, 211, 146, 0.4);
+  }
+  .bill-toggle:active { transform: scale(0.95); }
+
+  /* 账单浮窗遮罩 */
+  .bill-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .bill-modal {
+    width: 100%;
+    max-width: 440px;
+    max-height: 85vh;
+    overflow-y: auto;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 24px;
+    backdrop-filter: blur(20px);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+    transition: background 0.5s ease, border-color 0.5s ease, color 0.5s ease;
+  }
+  .bill-modal-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 18px;
+  }
+  .bill-modal-title {
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text);
+  }
+  .bill-modal-close {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    font-size: 22px;
+    cursor: pointer;
+    line-height: 1;
+    padding: 4px;
+  }
+  .bill-modal-close:hover { color: var(--danger); }
+
+  .bill-field { margin-bottom: 14px; }
+  .bill-label {
+    display: block;
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-bottom: 6px;
+  }
+  .bill-cats {
+    display: flex;
+    gap: 8px;
+  }
+  .bill-cat {
+    flex: 1;
+    padding: 9px 0;
+    text-align: center;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    background: transparent;
+    color: var(--text);
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.25s ease, border-color 0.25s ease, color 0.25s ease;
+  }
+  .bill-cat.active {
+    background: var(--vue-green);
+    border-color: var(--vue-green);
+    color: #0b2231;
+    font-weight: 600;
+  }
+
+  .bill-hours {
+    display: grid;
+    grid-template-columns: repeat(6, 1fr);
+    gap: 6px;
+  }
+  .bill-hour-btn {
+    padding: 8px 0;
+    text-align: center;
+    border-radius: 8px;
+    border: 1px solid var(--card-border);
+    background: transparent;
+    color: var(--text);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  }
+  .bill-hour-btn:hover { border-color: var(--vue-green); }
+  .bill-hour-btn.active {
+    background: var(--vue-green);
+    border-color: var(--vue-green);
+    color: #0b2231;
+    font-weight: 600;
+  }
+  .bill-input {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.25s ease;
+  }
+  .bill-input:focus { border-color: var(--vue-green); }
+  .bill-input::placeholder { color: var(--text-dim); }
+  select.bill-input option { color: #2c3e50; background: #fff; }
+
+  .bill-add-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--vue-green), var(--vue-green-dark));
+    color: #0b2231;
+    font-weight: 700;
+    border: none;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 15px;
+    cursor: pointer;
+    margin-top: 4px;
+    transition: transform 0.2s ease, box-shadow 0.25s ease;
+    box-shadow: 0 4px 18px rgba(66, 211, 146, 0.3);
+  }
+  .bill-add-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(66, 211, 146, 0.45); }
+
+  .bill-total {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 18px 0 12px;
+    padding-top: 14px;
+    border-top: 1px solid var(--card-border);
+    font-size: 14px;
+    color: var(--text-dim);
+  }
+  .bill-total strong {
+    font-size: 20px;
+    color: var(--vue-green);
+  }
+
+  .bill-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
+  .bill-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    background: rgba(0, 0, 0, 0.04);
+    font-size: 13px;
+  }
+  [data-theme='dark'] .bill-item { background: rgba(255, 255, 255, 0.04); }
+  .bill-item-cat { font-size: 18px; }
+  .bill-item-info { flex: 1; }
+  .bill-item-time { color: var(--text-dim); font-size: 11px; }
+  .bill-item-amount { font-weight: 700; color: var(--text); }
+  .bill-item-del {
+    background: transparent; border: none; color: var(--text-dim);
+    cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 6px;
+  }
+  .bill-item-del:hover { color: var(--danger); }
+  .bill-empty { text-align: center; color: var(--text-dim); font-size: 13px; padding: 20px 0; }
+
   /* 顶部 Logo 区 */
   .hero { text-align: center; margin-bottom: 40px; }
 
@@ -394,6 +590,9 @@
       {{ theme === 'dark' ? '🌙' : '☀️' }}
     </button>
 
+    <!-- 今日账单按钮（主题按钮下方，同级） -->
+    <button class="bill-toggle" @click="openBillModal" title="今日账单">🧾</button>
+
     <!-- 顶部 -->
     <div class="hero">
       <div class="logo">
@@ -478,6 +677,76 @@
     </div>
 
     <p class="footer-tip">Powered by Vue 3 · 数据保存在本地浏览器中</p>
+
+    <!-- 今日账单浮窗 -->
+    <div class="bill-overlay" v-if="billModalOpen" @click.self="closeBillModal">
+      <div class="bill-modal">
+        <div class="bill-modal-header">
+          <div class="bill-modal-title">🧾 今日账单</div>
+          <button class="bill-modal-close" @click="closeBillModal">✕</button>
+        </div>
+
+        <!-- 添加一条账单 -->
+        <div class="bill-field">
+          <label class="bill-label">消费类别</label>
+          <div class="bill-cats">
+            <button
+              v-for="c in billCategories"
+              :key="c.key"
+              class="bill-cat"
+              :class="{ active: billForm.cat === c.key }"
+              @click="billForm.cat = c.key"
+            >{{ c.emoji }} {{ c.label }}</button>
+          </div>
+        </div>
+
+        <div class="bill-field">
+          <label class="bill-label">金额（元）</label>
+          <input
+            class="bill-input"
+            type="number"
+            min="0"
+            step="0.01"
+            v-model.number="billForm.amount"
+            placeholder="0.00"
+          />
+        </div>
+
+        <div class="bill-field">
+          <label class="bill-label">消费时段</label>
+          <div class="bill-hours">
+            <button
+              v-for="h in 24"
+              :key="h - 1"
+              class="bill-hour-btn"
+              :class="{ active: billForm.hour === h - 1 }"
+              @click="billForm.hour = h - 1"
+            >{{ h - 1 }}:00</button>
+          </div>
+        </div>
+
+        <button class="bill-add-btn" @click="addBill">＋ 记一笔</button>
+
+        <!-- 今日汇总 + 列表 -->
+        <div class="bill-total">
+          <span>今日合计（{{ todayBills.length }} 笔）</span>
+          <strong>¥ {{ billTotal }}</strong>
+        </div>
+
+        <ul class="bill-list" v-if="todayBills.length">
+          <li class="bill-item" v-for="b in todayBills" :key="b.id">
+            <span class="bill-item-cat">{{ catEmoji(b.cat) }}</span>
+            <div class="bill-item-info">
+              <div>{{ catLabel(b.cat) }} · {{ b.hour }}:00-{{ b.hour + 1 }}:00</div>
+              <div class="bill-item-time">{{ formatTime(b.ts) }}</div>
+            </div>
+            <span class="bill-item-amount">¥{{ b.amount.toFixed(2) }}</span>
+            <button class="bill-item-del" @click="removeBill(b)">✕</button>
+          </li>
+        </ul>
+        <div class="bill-empty" v-else>今天还没记账，记一笔吧～</div>
+      </div>
+    </div>
   </div>
 
 <script>
@@ -498,6 +767,73 @@
       ];
 
       const todos = ref([]);
+
+      // ===== 今日账单 =====
+      const BILL_STORAGE_KEY = 'vue-todo-bills';
+      const BILL_CATEGORIES = [
+        { key: 'food', label: '餐饮', emoji: '🍜' },
+        { key: 'clothes', label: '服装', emoji: '👕' },
+        { key: 'daily', label: '日用品', emoji: '🧴' },
+      ];
+      const billModalOpen = ref(false);
+      const bills = ref([]);
+      // 表单：类别、金额、消费时段（小时 0-23，默认当前小时）
+      const billForm = ref({
+        cat: 'food',
+        amount: null,
+        hour: new Date().getHours(),
+      });
+
+      const catEmoji = (key) => (BILL_CATEGORIES.find(c => c.key === key) || {}).emoji || '🧾';
+      const catLabel = (key) => (BILL_CATEGORIES.find(c => c.key === key) || {}).label || key;
+
+      // 判断某时间戳是否属于"今天"
+      const isToday = (ts) => {
+        const d = new Date(ts);
+        const n = new Date();
+        return d.getFullYear() === n.getFullYear()
+          && d.getMonth() === n.getMonth()
+          && d.getDate() === n.getDate();
+      };
+      // 把时间戳格式化为 HH:MM
+      const formatTime = (ts) => {
+        const d = new Date(ts);
+        const p = (n) => String(n).padStart(2, '0');
+        return `${p(d.getHours())}:${p(d.getMinutes())}`;
+      };
+
+      const todayBills = computed(() =>
+        bills.value
+          .filter(b => isToday(b.ts))
+          .slice()
+          .sort((a, b) => b.ts - a.ts)
+      );
+      const billTotal = computed(() =>
+        todayBills.value.reduce((sum, b) => sum + Number(b.amount || 0), 0).toFixed(2)
+      );
+
+      const openBillModal = () => {
+        billForm.value.hour = new Date().getHours();
+        billModalOpen.value = true;
+      };
+      const closeBillModal = () => { billModalOpen.value = false; };
+
+      const addBill = () => {
+        const amount = Number(billForm.value.amount);
+        if (!amount || amount <= 0) { alert('请填写有效金额'); return; }
+        bills.value.unshift({
+          id: Date.now(),
+          cat: billForm.value.cat,
+          amount,
+          hour: Number(billForm.value.hour),   // 消费时段（小时）
+          ts: Date.now(),                       // 自动记录当前时间戳
+        });
+        billForm.value.amount = null;
+      };
+      const removeBill = (item) => {
+        bills.value = bills.value.filter(b => b.id !== item.id);
+      };
+      // ===== 账单结束 =====
 
       // 应用主题到 <html> 根节点
       const applyTheme = (t) => {
@@ -529,6 +865,12 @@
             { id: Date.now() - 1, text: '添加你今天的第一个任务吧', done: false },
           ];
         }
+
+        // 读取账单缓存
+        const savedBills = localStorage.getItem(BILL_STORAGE_KEY);
+        if (savedBills) {
+          try { bills.value = JSON.parse(savedBills); } catch (e) { bills.value = []; }
+        }
       });
 
       // 主题持久化 + 实时应用
@@ -540,6 +882,11 @@
       // 持久化
       watch(todos, (val) => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(val));
+      }, { deep: true });
+
+      // 账单持久化
+      watch(bills, (val) => {
+        localStorage.setItem(BILL_STORAGE_KEY, JSON.stringify(val));
       }, { deep: true });
 
       const addTodo = () => {
@@ -571,6 +918,9 @@
         newTodo, filter, tabs, todos, theme,
         addTodo, toggle, remove, toggleTheme,
         doneCount, activeCount, progress, filteredTodos,
+        billModalOpen, billForm, billCategories: BILL_CATEGORIES,
+        todayBills, billTotal, openBillModal, closeBillModal,
+        addBill, removeBill, catEmoji, catLabel, formatTime,
       };
     },
   }).mount('#app');
