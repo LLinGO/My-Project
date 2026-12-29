@@ -6,28 +6,64 @@
 <title>待办清单 · Todo</title>
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
 <style>
-  :root {
+  /* 默认（深色）主题 token */
+  :root,
+  [data-theme='dark'] {
     --vue-green: #42d392;
     --vue-green-dark: #36a373;
     --vue-blue: #35495e;
-    --bg-deep: #14354a;
-    --bg: #183b50;
+    --bg-gradient-dark: linear-gradient(160deg, #1c3f55 0%, #14354a 45%, #0e2535 100%);
     --card: rgba(255, 255, 255, 0.05);
     --card-border: rgba(255, 255, 255, 0.1);
     --text: #e9e9e9;
     --text-dim: rgba(233, 233, 233, 0.55);
+    --heading-gradient: linear-gradient(120deg, #fff 20%, var(--vue-green) 90%);
+    --checkbox-border: rgba(233, 233, 233, 0.55);
+    --input-focus-shadow: rgba(66, 211, 146, 0.18);
     --danger: #ff6b6b;
+  }
+
+  /* 浅色主题 token —— vuejs.org 亮色风格 */
+  [data-theme='light'] {
+    --vue-green: #42b883;
+    --vue-green-dark: #36a373;
+    --vue-blue: #35495e;
+    --bg-gradient-light: linear-gradient(160deg, #f7f9fb 0%, #eef3f7 45%, #e2ecf3 100%);
+    --card: rgba(255, 255, 255, 0.75);
+    --card-border: rgba(53, 73, 94, 0.12);
+    --text: #2c3e50;
+    --text-dim: rgba(44, 62, 80, 0.55);
+    --heading-gradient: linear-gradient(120deg, #2c3e50 20%, var(--vue-green) 90%);
+    --checkbox-border: rgba(44, 62, 80, 0.4);
+    --input-focus-shadow: rgba(66, 184, 131, 0.2);
+    --danger: #e74c3c;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; }
 
   body {
     font-family: "Inter", "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
-    background: linear-gradient(160deg, #1c3f55 0%, var(--bg-deep) 45%, #0e2535 100%);
     min-height: 100vh;
     color: var(--text);
     overflow-x: hidden;
+    transition: color 0.5s ease;
   }
+
+  /* 双层背景 —— 交叉淡入淡出，实现真正的主题渐变 */
+  .bg-layer {
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    transition: opacity 0.5s ease;
+    pointer-events: none;
+  }
+  .bg-dark { background: var(--bg-gradient-dark); }
+  .bg-light {
+    background: var(--bg-gradient-light);
+    opacity: 0;
+  }
+  [data-theme='light'] .bg-dark { opacity: 0; }
+  [data-theme='light'] .bg-light { opacity: 1; }
 
   /* 背景光晕 —— 参考 vuejs.org 的漂浮光斑 */
   .glow {
@@ -67,6 +103,33 @@
     padding: 56px 24px 80px;
   }
 
+  /* 主题切换按钮 */
+  .theme-toggle {
+    position: fixed;
+    top: 22px;
+    right: 22px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid var(--card-border);
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    z-index: 10;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.5s ease, background 0.5s ease, color 0.5s ease;
+  }
+  .theme-toggle:hover {
+    transform: rotate(20deg) scale(1.08);
+    border-color: var(--vue-green);
+    box-shadow: 0 0 18px rgba(66, 211, 146, 0.4);
+  }
+  .theme-toggle:active { transform: scale(0.95); }
+
   /* 顶部 Logo 区 */
   .hero { text-align: center; margin-bottom: 40px; }
 
@@ -82,7 +145,7 @@
     font-size: 34px;
     font-weight: 700;
     letter-spacing: 0.5px;
-    background: linear-gradient(120deg, #fff 20%, var(--vue-green) 90%);
+    background: var(--heading-gradient);
     -webkit-background-clip: text;
     background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -107,7 +170,7 @@
     padding: 18px 12px;
     text-align: center;
     backdrop-filter: blur(10px);
-    transition: transform 0.25s ease, border-color 0.25s ease;
+    transition: transform 0.25s ease, border-color 0.25s ease, background 0.5s ease, color 0.5s ease;
   }
   .stat-card:hover {
     transform: translateY(-3px);
@@ -133,6 +196,7 @@
     padding: 14px 18px;
     margin-bottom: 24px;
     backdrop-filter: blur(10px);
+    transition: background 0.5s ease, border-color 0.5s ease, color 0.5s ease;
   }
   .progress-info {
     display: flex;
@@ -171,12 +235,12 @@
     font-size: 15px;
     outline: none;
     backdrop-filter: blur(10px);
-    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+    transition: border-color 0.25s ease, box-shadow 0.25s ease, background 0.5s ease, color 0.5s ease;
   }
   .todo-input::placeholder { color: var(--text-dim); }
   .todo-input:focus {
     border-color: var(--vue-green);
-    box-shadow: 0 0 0 3px rgba(66, 211, 146, 0.18);
+    box-shadow: 0 0 0 3px var(--input-focus-shadow);
   }
 
   .add-btn {
@@ -205,6 +269,7 @@
     width: fit-content;
     margin: 0 auto 20px;
     backdrop-filter: blur(10px);
+    transition: background 0.5s ease, border-color 0.5s ease;
   }
   .tab {
     padding: 8px 20px;
@@ -235,7 +300,7 @@
     border-radius: 12px;
     padding: 15px 18px;
     backdrop-filter: blur(10px);
-    transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+    transition: background 0.5s ease, border-color 0.5s ease, transform 0.2s ease, color 0.5s ease;
   }
   .todo-item:hover {
     border-color: rgba(66, 211, 146, 0.4);
@@ -246,7 +311,7 @@
   .checkbox {
     width: 22px;
     height: 22px;
-    border: 2px solid var(--text-dim);
+    border: 2px solid var(--checkbox-border);
     border-radius: 50%;
     cursor: pointer;
     flex-shrink: 0;
@@ -318,10 +383,17 @@
 </style>
 </head>
 <body>
+  <div class="bg-layer bg-dark"></div>
+  <div class="bg-layer bg-light"></div>
   <div class="glow glow-1"></div>
   <div class="glow glow-2"></div>
 
   <div id="app">
+    <!-- 主题切换按钮 -->
+    <button class="theme-toggle" @click="toggleTheme" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'">
+      {{ theme === 'dark' ? '🌙' : '☀️' }}
+    </button>
+
     <!-- 顶部 -->
     <div class="hero">
       <div class="logo">
@@ -414,9 +486,11 @@
   createApp({
     setup() {
       const STORAGE_KEY = 'vue-todo-list';
+      const THEME_KEY = 'vue-todo-theme';
 
       const newTodo = ref('');
       const filter = ref('all');
+      const theme = ref('dark');
       const tabs = [
         { key: 'all', label: '全部' },
         { key: 'active', label: '进行中' },
@@ -425,8 +499,26 @@
 
       const todos = ref([]);
 
+      // 应用主题到 <html> 根节点
+      const applyTheme = (t) => {
+        document.documentElement.setAttribute('data-theme', t);
+      };
+
+      const toggleTheme = () => {
+        theme.value = theme.value === 'dark' ? 'light' : 'dark';
+      };
+
       // 读取本地缓存
       onMounted(() => {
+        // 主题：优先本地缓存，否则跟随系统偏好
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme === 'light' || savedTheme === 'dark') {
+          theme.value = savedTheme;
+        } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches) {
+          theme.value = 'light';
+        }
+        applyTheme(theme.value);
+
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved) {
           try { todos.value = JSON.parse(saved); } catch (e) { todos.value = []; }
@@ -437,6 +529,12 @@
             { id: Date.now() - 1, text: '添加你今天的第一个任务吧', done: false },
           ];
         }
+      });
+
+      // 主题持久化 + 实时应用
+      watch(theme, (val) => {
+        localStorage.setItem(THEME_KEY, val);
+        applyTheme(val);
       });
 
       // 持久化
@@ -470,8 +568,8 @@
       });
 
       return {
-        newTodo, filter, tabs, todos,
-        addTodo, toggle, remove,
+        newTodo, filter, tabs, todos, theme,
+        addTodo, toggle, remove, toggleTheme,
         doneCount, activeCount, progress, filteredTodos,
       };
     },
