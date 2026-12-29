@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>待办清单 · Todo</title>
+<script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<style>
+  :root {
+    --vue-green: #42d392;
+    --vue-green-dark: #36a373;
+    --vue-blue: #35495e;
+    --bg-deep: #14354a;
+    --bg: #183b50;
+    --card: rgba(255, 255, 255, 0.05);
+    --card-border: rgba(255, 255, 255, 0.1);
+    --text: #e9e9e9;
+    --text-dim: rgba(233, 233, 233, 0.55);
+    --danger: #ff6b6b;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: "Inter", "Helvetica Neue", Helvetica, "PingFang SC", "Microsoft YaHei", Arial, sans-serif;
+    background: linear-gradient(160deg, #1c3f55 0%, var(--bg-deep) 45%, #0e2535 100%);
+    min-height: 100vh;
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* 背景光晕 —— 参考 vuejs.org 的漂浮光斑 */
+  .glow {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    opacity: 0.35;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .glow-1 {
+    width: 480px; height: 480px;
+    background: var(--vue-green);
+    top: -140px; left: -120px;
+    animation: float1 14s ease-in-out infinite;
+  }
+  .glow-2 {
+    width: 420px; height: 420px;
+    background: #41b883;
+    bottom: -120px; right: -100px;
+    animation: float2 18s ease-in-out infinite;
+  }
+  @keyframes float1 {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(60px, 40px); }
+  }
+  @keyframes float2 {
+    0%, 100% { transform: translate(0, 0); }
+    50% { transform: translate(-50px, -40px); }
+  }
+
+  #app {
+    position: relative;
+    z-index: 1;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 56px 24px 80px;
+  }
+
+  /* 顶部 Logo 区 */
+  .hero { text-align: center; margin-bottom: 40px; }
+
+  .logo {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+  .logo svg { width: 44px; height: 44px; filter: drop-shadow(0 0 12px rgba(66, 211, 146, 0.5)); }
+
+  .hero h1 {
+    font-size: 34px;
+    font-weight: 700;
+    letter-spacing: 0.5px;
+    background: linear-gradient(120deg, #fff 20%, var(--vue-green) 90%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    -webkit-text-fill-color: transparent;
+  }
+  .hero p {
+    color: var(--text-dim);
+    margin-top: 10px;
+    font-size: 14px;
+  }
+
+  /* 统计卡片 */
+  .stats {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .stat-card {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 18px 12px;
+    text-align: center;
+    backdrop-filter: blur(10px);
+    transition: transform 0.25s ease, border-color 0.25s ease;
+  }
+  .stat-card:hover {
+    transform: translateY(-3px);
+    border-color: rgba(66, 211, 146, 0.5);
+  }
+  .stat-num {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--vue-green);
+    line-height: 1.2;
+  }
+  .stat-label {
+    font-size: 12px;
+    color: var(--text-dim);
+    margin-top: 4px;
+  }
+
+  /* 进度条 */
+  .progress-wrap {
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 14px;
+    padding: 14px 18px;
+    margin-bottom: 24px;
+    backdrop-filter: blur(10px);
+  }
+  .progress-info {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 10px;
+  }
+  .progress-bar {
+    height: 8px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+  .progress-fill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(90deg, var(--vue-green), #63e6a9);
+    box-shadow: 0 0 10px rgba(66, 211, 146, 0.6);
+    transition: width 0.5s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  /* 输入区 */
+  .input-row {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 22px;
+  }
+  .todo-input {
+    flex: 1;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 14px 18px;
+    color: var(--text);
+    font-size: 15px;
+    outline: none;
+    backdrop-filter: blur(10px);
+    transition: border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+  .todo-input::placeholder { color: var(--text-dim); }
+  .todo-input:focus {
+    border-color: var(--vue-green);
+    box-shadow: 0 0 0 3px rgba(66, 211, 146, 0.18);
+  }
+
+  .add-btn {
+    background: linear-gradient(135deg, var(--vue-green), var(--vue-green-dark));
+    color: #0b2231;
+    font-weight: 700;
+    border: none;
+    border-radius: 12px;
+    padding: 0 26px;
+    font-size: 15px;
+    cursor: pointer;
+    transition: transform 0.2s ease, box-shadow 0.25s ease;
+    box-shadow: 0 4px 18px rgba(66, 211, 146, 0.35);
+  }
+  .add-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(66, 211, 146, 0.5); }
+  .add-btn:active { transform: translateY(0); }
+
+  /* 过滤 Tab */
+  .filter-tabs {
+    display: flex;
+    gap: 6px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 5px;
+    width: fit-content;
+    margin: 0 auto 20px;
+    backdrop-filter: blur(10px);
+  }
+  .tab {
+    padding: 8px 20px;
+    border-radius: 8px;
+    font-size: 13px;
+    color: var(--text-dim);
+    cursor: pointer;
+    border: none;
+    background: transparent;
+    transition: all 0.25s ease;
+  }
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    background: var(--vue-green);
+    color: #0b2231;
+    font-weight: 600;
+  }
+
+  /* 列表 */
+  .todo-list { list-style: none; display: flex; flex-direction: column; gap: 10px; }
+
+  .todo-item {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    padding: 15px 18px;
+    backdrop-filter: blur(10px);
+    transition: background 0.25s ease, border-color 0.25s ease, transform 0.2s ease;
+  }
+  .todo-item:hover {
+    border-color: rgba(66, 211, 146, 0.4);
+    transform: translateX(4px);
+  }
+
+  /* 自定义复选框 */
+  .checkbox {
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--text-dim);
+    border-radius: 50%;
+    cursor: pointer;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: all 0.25s ease;
+  }
+  .checkbox:hover { border-color: var(--vue-green); }
+  .checkbox.checked {
+    background: var(--vue-green);
+    border-color: var(--vue-green);
+  }
+  .checkbox svg {
+    width: 12px; height: 12px;
+    opacity: 0;
+    transform: scale(0.5);
+    transition: all 0.25s ease;
+  }
+  .checkbox.checked svg { opacity: 1; transform: scale(1); }
+
+  .todo-text {
+    flex: 1;
+    font-size: 15px;
+    transition: all 0.3s ease;
+    word-break: break-word;
+  }
+  .todo-item.done .todo-text {
+    color: var(--text-dim);
+    text-decoration: line-through;
+  }
+
+  .delete-btn {
+    background: transparent;
+    border: none;
+    color: var(--text-dim);
+    cursor: pointer;
+    font-size: 18px;
+    padding: 4px 8px;
+    border-radius: 8px;
+    opacity: 0;
+    transition: all 0.2s ease;
+  }
+  .todo-item:hover .delete-btn { opacity: 1; }
+  .delete-btn:hover { color: var(--danger); background: rgba(255, 107, 107, 0.12); }
+
+  /* 空状态 */
+  .empty {
+    text-align: center;
+    padding: 50px 0;
+    color: var(--text-dim);
+  }
+  .empty .big { font-size: 44px; margin-bottom: 10px; }
+
+  /* 列表过渡动画 */
+  .list-enter-active, .list-leave-active { transition: all 0.4s ease; }
+  .list-enter-from { opacity: 0; transform: translateX(-24px); }
+  .list-leave-to { opacity: 0; transform: translateX(24px) scale(0.95); }
+  .list-leave-active { position: absolute; left: 0; right: 0; }
+  .list-move { transition: transform 0.4s ease; }
+  .list { position: relative; }
+
+  .footer-tip {
+    text-align: center;
+    margin-top: 36px;
+    font-size: 12px;
+    color: var(--text-dim);
+  }
+</style>
+</head>
+<body>
+  <div class="glow glow-1"></div>
+  <div class="glow glow-2"></div>
+
+  <div id="app">
+    <!-- 顶部 -->
+    <div class="hero">
+      <div class="logo">
+        <!-- Vue Logo -->
+        <svg viewBox="0 0 261.76 226.69"><path d="M161.096.001l-30.225 52.351L100.647.001H-.005l130.877 226.688L261.749.001z" fill="#41b883"/><path d="M161.096.001l-30.225 52.351L100.647.001H52.234l78.638 136.119L209.51.001z" fill="#34495e"/></svg>
+        <h1>我的待办</h1>
+      </div>
+      <p>用 Vue 的方式，把每一天过得井井有条</p>
+    </div>
+
+    <!-- 统计 -->
+    <div class="stats">
+      <div class="stat-card">
+        <div class="stat-num">{{ todos.length }}</div>
+        <div class="stat-label">全部任务</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ activeCount }}</div>
+        <div class="stat-label">待完成</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-num">{{ doneCount }}</div>
+        <div class="stat-label">已完成</div>
+      </div>
+    </div>
+
+    <!-- 进度 -->
+    <div class="progress-wrap">
+      <div class="progress-info">
+        <span>今日进度</span>
+        <span>{{ progress }}%</span>
+      </div>
+      <div class="progress-bar">
+        <div class="progress-fill" :style="{ width: progress + '%' }"></div>
+      </div>
+    </div>
+
+    <!-- 输入 -->
+    <div class="input-row">
+      <input
+        class="todo-input"
+        v-model="newTodo"
+        @keyup.enter="addTodo"
+        placeholder="要做点什么？回车快速添加～"
+      />
+      <button class="add-btn" @click="addTodo">添加</button>
+    </div>
+
+    <!-- 过滤 -->
+    <div class="filter-tabs">
+      <button
+        class="tab"
+        v-for="tab in tabs"
+        :key="tab.key"
+        :class="{ active: filter === tab.key }"
+        @click="filter = tab.key"
+      >{{ tab.label }}</button>
+    </div>
+
+    <!-- 列表 -->
+    <transition-group name="list" tag="ul" class="todo-list list">
+      <li
+        class="todo-item"
+        :class="{ done: item.done }"
+        v-for="item in filteredTodos"
+        :key="item.id"
+      >
+        <div class="checkbox" :class="{ checked: item.done }" @click="toggle(item)">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#0b2231" stroke-width="4">
+            <polyline points="20 6 9 17 4 12" />
+          </svg>
+        </div>
+        <span class="todo-text">{{ item.text }}</span>
+        <button class="delete-btn" @click="remove(item)">✕</button>
+      </li>
+    </transition-group>
+
+    <!-- 空状态 -->
+    <div class="empty" v-if="filteredTodos.length === 0">
+      <div class="big">🌿</div>
+      <p>这里空空如也，开始添加第一条待办吧</p>
+    </div>
+
+    <p class="footer-tip">Powered by Vue 3 · 数据保存在本地浏览器中</p>
+  </div>
+
+<script>
+  const { createApp, ref, computed, onMounted, watch } = Vue;
+
+  createApp({
+    setup() {
+      const STORAGE_KEY = 'vue-todo-list';
+
+      const newTodo = ref('');
+      const filter = ref('all');
+      const tabs = [
+        { key: 'all', label: '全部' },
+        { key: 'active', label: '进行中' },
+        { key: 'done', label: '已完成' },
+      ];
+
+      const todos = ref([]);
+
+      // 读取本地缓存
+      onMounted(() => {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          try { todos.value = JSON.parse(saved); } catch (e) { todos.value = []; }
+        } else {
+          // 首次进入放两条示例
+          todos.value = [
+            { id: Date.now() - 2, text: '体验 Vue 官网风格的待办应用', done: true },
+            { id: Date.now() - 1, text: '添加你今天的第一个任务吧', done: false },
+          ];
+        }
+      });
+
+      // 持久化
+      watch(todos, (val) => {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(val));
+      }, { deep: true });
+
+      const addTodo = () => {
+        const text = newTodo.value.trim();
+        if (!text) return;
+        todos.value.unshift({ id: Date.now(), text, done: false });
+        newTodo.value = '';
+      };
+
+      const toggle = (item) => { item.done = !item.done; };
+
+      const remove = (item) => {
+        todos.value = todos.value.filter((t) => t.id !== item.id);
+      };
+
+      const doneCount = computed(() => todos.value.filter((t) => t.done).length);
+      const activeCount = computed(() => todos.value.length - doneCount.value);
+      const progress = computed(() =>
+        todos.value.length === 0 ? 0 : Math.round((doneCount.value / todos.value.length) * 100)
+      );
+
+      const filteredTodos = computed(() => {
+        if (filter.value === 'active') return todos.value.filter((t) => !t.done);
+        if (filter.value === 'done') return todos.value.filter((t) => t.done);
+        return todos.value;
+      });
+
+      return {
+        newTodo, filter, tabs, todos,
+        addTodo, toggle, remove,
+        doneCount, activeCount, progress, filteredTodos,
+      };
+    },
+  }).mount('#app');
+</script>
+</body>
+</html>
