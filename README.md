@@ -86,7 +86,9 @@ const SUPABASE_ANON_KEY = '你的 anon/publishable key';
 
 ### 4.3 初始化数据库（全新项目，一次执行）
 
-进入 **SQL Editor → New query**，执行下面的完整脚本。它会建表、开启 RLS、授权、设置 `user_id` 默认值并创建隔离策略：
+进入 **SQL Editor → New query**，执行下面的完整脚本。它会建表、开启 RLS、授权、设置 `user_id` 默认值并创建隔离策略。
+
+> 📄 同样的脚本也保存在仓库根目录的 [supabase-setup.sql](./supabase-setup.sql)，文件头部附带分步使用说明，可直接复制执行；下方为完整内容：
 
 ```sql
 -- ========== 待办表 ==========
