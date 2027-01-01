@@ -4,7 +4,9 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>待办清单 · Todo</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 261.76 226.69'%3E%3Cpath d='M161.096.001l-30.225 52.351L100.647.001H-.005l130.877 226.688L261.749.001z' fill='%2342d392'/%3E%3Cpath d='M161.096.001l-30.225 52.351L100.647.001H52.234l78.638 136.119L209.51.001z' fill='%2334495e'/%3E%3C/svg%3E" />
 <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.js"></script>
 <style>
   /* 默认（深色）主题 token */
   :root,
@@ -576,6 +578,136 @@
     font-size: 12px;
     color: var(--text-dim);
   }
+
+  /* 备份按钮栏 */
+  .backup-bar {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    margin-top: 16px;
+  }
+  .backup-btn {
+    padding: 8px 18px;
+    border-radius: 10px;
+    border: 1px solid var(--card-border);
+    background: var(--card);
+    color: var(--text-dim);
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.25s ease;
+  }
+  .backup-btn:hover {
+    color: var(--vue-green);
+    border-color: var(--vue-green);
+    transform: translateY(-1px);
+  }
+
+  /* 登录界面 */
+  .login-wrap {
+    max-width: 400px;
+    margin: 80px auto;
+    padding: 32px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    backdrop-filter: blur(20px);
+  }
+  .login-title {
+    text-align: center;
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+  }
+  .login-sub {
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-dim);
+    margin-bottom: 28px;
+  }
+  .login-field { margin-bottom: 14px; position: relative; }
+  .pwd-toggle {
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: none;
+    border: none;
+    cursor: pointer;
+    font-size: 16px;
+    color: var(--text-dim);
+    padding: 4px;
+    line-height: 1;
+  }
+  .pwd-toggle:hover { color: var(--vue-green); }
+  .login-input {
+    width: 100%;
+    background: transparent;
+    border: 1px solid var(--card-border);
+    border-radius: 10px;
+    padding: 12px 16px;
+    color: var(--text);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.25s ease;
+  }
+  .login-input:focus { border-color: var(--vue-green); }
+  .login-input::placeholder { color: var(--text-dim); }
+  .login-btn {
+    width: 100%;
+    background: linear-gradient(135deg, var(--vue-green), var(--vue-green-dark));
+    color: #0b2231;
+    font-weight: 700;
+    border: none;
+    border-radius: 12px;
+    padding: 13px;
+    font-size: 15px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: transform 0.2s ease, box-shadow 0.25s ease;
+    box-shadow: 0 4px 18px rgba(66, 211, 146, 0.3);
+  }
+  .login-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 24px rgba(66, 211, 146, 0.45); }
+  .login-switch {
+    text-align: center;
+    margin-top: 16px;
+    font-size: 13px;
+    color: var(--text-dim);
+  }
+  .login-switch a {
+    color: var(--vue-green);
+    cursor: pointer;
+    text-decoration: none;
+  }
+  .login-error {
+    color: var(--danger);
+    font-size: 13px;
+    text-align: center;
+    margin-top: 12px;
+  }
+  .logout-btn {
+    position: fixed;
+    top: 138px;
+    right: 22px;
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 1px solid var(--card-border);
+    background: var(--card);
+    backdrop-filter: blur(10px);
+    color: var(--text);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    z-index: 10;
+    transition: transform 0.3s ease, box-shadow 0.3s ease, border-color 0.5s ease, background 0.5s ease, color 0.5s ease;
+  }
+  .logout-btn:hover {
+    transform: translateY(-3px);
+    border-color: var(--danger);
+    color: var(--danger);
+  }
 </style>
 </head>
 <body>
@@ -585,6 +717,31 @@
   <div class="glow glow-2"></div>
 
   <div id="app">
+    <!-- 未登录：显示登录/注册表单 -->
+    <div class="login-wrap" v-if="!user">
+      <div class="login-title">我的待办</div>
+      <div class="login-sub">{{ isLoginMode ? '登录后同步你的待办和账单' : '注册一个账号，数据云端同步' }}</div>
+
+      <div class="login-field">
+        <input class="login-input" type="email" v-model="authEmail" placeholder="邮箱" />
+      </div>
+      <div class="login-field">
+        <input class="login-input" :type="showPassword ? 'text' : 'password'" v-model="authPassword" placeholder="密码（至少 6 位）" @keyup.enter="handleAuth" style="padding-right:42px" />
+        <button type="button" class="pwd-toggle" @click="showPassword = !showPassword" :title="showPassword ? '隐藏密码' : '显示密码'">{{ showPassword ? '🙈' : '👁️' }}</button>
+      </div>
+
+      <button class="login-btn" @click="handleAuth">{{ isLoginMode ? '登 录' : '注 册' }}</button>
+
+      <div class="login-error" v-if="authError">{{ authError }}</div>
+
+      <div class="login-switch">
+        {{ isLoginMode ? '还没有账号？' : '已有账号？' }}
+        <a @click="isLoginMode = !isLoginMode">{{ isLoginMode ? '点此注册' : '点此登录' }}</a>
+      </div>
+    </div>
+
+    <!-- 已登录：显示主应用 -->
+    <template v-else>
     <!-- 主题切换按钮 -->
     <button class="theme-toggle" @click="toggleTheme" :title="theme === 'dark' ? '切换到浅色' : '切换到深色'">
       {{ theme === 'dark' ? '🌙' : '☀️' }}
@@ -592,6 +749,9 @@
 
     <!-- 今日账单按钮（主题按钮下方，同级） -->
     <button class="bill-toggle" @click="openBillModal" title="今日账单">🧾</button>
+
+    <!-- 退出登录按钮 -->
+    <button class="logout-btn" @click="logout" title="退出登录">🚪</button>
 
     <!-- 顶部 -->
     <div class="hero">
@@ -678,6 +838,13 @@
 
     <p class="footer-tip">Powered by Vue 3 · 数据保存在本地浏览器中</p>
 
+    <!-- 数据备份 -->
+    <div class="backup-bar">
+      <button class="backup-btn" @click="exportData" title="导出所有数据为 JSON 文件">📥 导出备份</button>
+      <button class="backup-btn" @click="triggerImport" title="从 JSON 文件恢复数据">📤 导入恢复</button>
+      <input ref="fileInput" type="file" accept=".json" style="display:none" @change="importData" />
+    </div>
+
     <!-- 今日账单浮窗 -->
     <div class="bill-overlay" v-if="billModalOpen" @click.self="closeBillModal">
       <div class="bill-modal">
@@ -747,15 +914,67 @@
         <div class="bill-empty" v-else>今天还没记账，记一笔吧～</div>
       </div>
     </div>
+    </template>
   </div>
 
 <script>
   const { createApp, ref, computed, onMounted, watch } = Vue;
 
+  // ===== Supabase 客户端初始化 =====
+  const SUPABASE_URL = 'https://slszotbniouxeyjhzxya.supabase.co';
+  const SUPABASE_ANON_KEY = 'sb_publishable_nTgcjUm_Hm3qZnALVp66MQ_IeN4KTFy';
+  // 注意：不能用 supabase 作变量名——UMD SDK 已在全局用 var 声明了它，会冲突
+  // 容错：如果 SDK 没加载成功，给一个明确提示而不是让整个脚本崩溃
+  let sb = null;
+  if (window.supabase && window.supabase.createClient) {
+    sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+  } else {
+    console.error('Supabase SDK 加载失败，请检查网络或 CDN 地址');
+  }
+
   createApp({
     setup() {
-      const STORAGE_KEY = 'vue-todo-list';
       const THEME_KEY = 'vue-todo-theme';
+
+      // ===== 认证状态 =====
+      const user = ref(null);
+      const isLoginMode = ref(true);
+      const authEmail = ref('');
+      const authPassword = ref('');
+      const authError = ref('');
+      const showPassword = ref(false);
+
+      // 登录 / 注册
+      const handleAuth = async () => {
+        authError.value = '';
+        const email = authEmail.value.trim();
+        const password = authPassword.value;
+        if (!email || !password) { authError.value = '请填写邮箱和密码'; return; }
+        if (password.length < 6) { authError.value = '密码至少 6 位'; return; }
+
+        if (isLoginMode.value) {
+          const { error } = await sb.auth.signInWithPassword({ email, password });
+          if (error) { authError.value = error.message; return; }
+        } else {
+          const { error } = await sb.auth.signUp({ email, password });
+          if (error) { authError.value = error.message; return; }
+          alert('注册成功！\n\n如果 Supabase 开启了邮箱验证，请去邮箱点确认链接。\n若确认链接打不开，可在 Supabase 后台 Authentication → Sign In/Providers → Email 中关闭 "Confirm email"，然后直接登录。');
+        }
+      };
+
+      // 退出登录
+      const logout = async () => {
+        await sb.auth.signOut();
+        user.value = null;
+        todos.value = [];
+        bills.value = [];
+      };
+
+      // 监听登录状态变化（页面刷新后自动恢复会话）
+      sb.auth.onAuthStateChange((event, session) => {
+        user.value = session?.user || null;
+        if (session?.user) loadCloudData();
+      });
 
       const newTodo = ref('');
       const filter = ref('all');
@@ -769,7 +988,6 @@
       const todos = ref([]);
 
       // ===== 今日账单 =====
-      const BILL_STORAGE_KEY = 'vue-todo-bills';
       const BILL_CATEGORIES = [
         { key: 'food', label: '餐饮', emoji: '🍜' },
         { key: 'clothes', label: '服装', emoji: '👕' },
@@ -818,22 +1036,52 @@
       };
       const closeBillModal = () => { billModalOpen.value = false; };
 
-      const addBill = () => {
+      const addBill = async () => {
         const amount = Number(billForm.value.amount);
         if (!amount || amount <= 0) { alert('请填写有效金额'); return; }
-        bills.value.unshift({
-          id: Date.now(),
+        const newBill = {
           cat: billForm.value.cat,
           amount,
-          hour: Number(billForm.value.hour),   // 消费时段（小时）
-          ts: Date.now(),                       // 自动记录当前时间戳
-        });
+          hour: Number(billForm.value.hour),
+          ts: Date.now(),
+        };
+        const { data, error } = await sb
+          .from('bills')
+          .insert([newBill])
+          .select();
+        if (error) { alert('记账失败: ' + error.message); return; }
+        bills.value.unshift(data[0]);
         billForm.value.amount = null;
       };
-      const removeBill = (item) => {
+
+      const removeBill = async (item) => {
+        const { error } = await sb
+          .from('bills')
+          .delete()
+          .eq('id', item.id);
+        if (error) { alert('删除失败: ' + error.message); return; }
         bills.value = bills.value.filter(b => b.id !== item.id);
       };
       // ===== 账单结束 =====
+
+      // ===== 从云端加载待办 + 账单 =====
+      const loadCloudData = async () => {
+        // 加载待办
+        const { data: todoData, error: todoErr } = await sb
+          .from('todos')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (todoErr) { console.error('加载待办失败:', todoErr); return; }
+        todos.value = todoData || [];
+
+        // 加载账单
+        const { data: billData, error: billErr } = await sb
+          .from('bills')
+          .select('*')
+          .order('ts', { ascending: false });
+        if (billErr) { console.error('加载账单失败:', billErr); return; }
+        bills.value = billData || [];
+      };
 
       // 应用主题到 <html> 根节点
       const applyTheme = (t) => {
@@ -844,9 +1092,8 @@
         theme.value = theme.value === 'dark' ? 'light' : 'dark';
       };
 
-      // 读取本地缓存
-      onMounted(() => {
-        // 主题：优先本地缓存，否则跟随系统偏好
+      // 读取本地缓存（主题仍存 localStorage）
+      onMounted(async () => {
         const savedTheme = localStorage.getItem(THEME_KEY);
         if (savedTheme === 'light' || savedTheme === 'dark') {
           theme.value = savedTheme;
@@ -855,50 +1102,49 @@
         }
         applyTheme(theme.value);
 
-        const saved = localStorage.getItem(STORAGE_KEY);
-        if (saved) {
-          try { todos.value = JSON.parse(saved); } catch (e) { todos.value = []; }
-        } else {
-          // 首次进入放两条示例
-          todos.value = [
-            { id: Date.now() - 2, text: '体验 Vue 官网风格的待办应用', done: true },
-            { id: Date.now() - 1, text: '添加你今天的第一个任务吧', done: false },
-          ];
-        }
-
-        // 读取账单缓存
-        const savedBills = localStorage.getItem(BILL_STORAGE_KEY);
-        if (savedBills) {
-          try { bills.value = JSON.parse(savedBills); } catch (e) { bills.value = []; }
+        // 恢复登录会话
+        const { data: { session } } = await sb.auth.getSession();
+        if (session?.user) {
+          user.value = session.user;
+          loadCloudData();
         }
       });
 
-      // 主题持久化 + 实时应用
+      // 主题持久化
       watch(theme, (val) => {
         localStorage.setItem(THEME_KEY, val);
         applyTheme(val);
       });
 
-      // 持久化
-      watch(todos, (val) => {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(val));
-      }, { deep: true });
-
-      // 账单持久化
-      watch(bills, (val) => {
-        localStorage.setItem(BILL_STORAGE_KEY, JSON.stringify(val));
-      }, { deep: true });
-
-      const addTodo = () => {
+      // ===== 待办 CRUD（云端） =====
+      const addTodo = async () => {
         const text = newTodo.value.trim();
         if (!text) return;
-        todos.value.unshift({ id: Date.now(), text, done: false });
+        const { data, error } = await sb
+          .from('todos')
+          .insert([{ text, done: false }])
+          .select();
+        if (error) { alert('添加失败: ' + error.message); return; }
+        todos.value.unshift(data[0]);
         newTodo.value = '';
       };
 
-      const toggle = (item) => { item.done = !item.done; };
+      const toggle = async (item) => {
+        const newDone = !item.done;
+        const { error } = await sb
+          .from('todos')
+          .update({ done: newDone })
+          .eq('id', item.id);
+        if (error) { alert('更新失败: ' + error.message); return; }
+        item.done = newDone;
+      };
 
-      const remove = (item) => {
+      const remove = async (item) => {
+        const { error } = await sb
+          .from('todos')
+          .delete()
+          .eq('id', item.id);
+        if (error) { alert('删除失败: ' + error.message); return; }
         todos.value = todos.value.filter((t) => t.id !== item.id);
       };
 
@@ -914,6 +1160,65 @@
         return todos.value;
       });
 
+      // ===== 数据备份 / 恢复 =====
+      const fileInput = ref(null);
+
+      // 导出：从云端数据导出为 JSON 文件
+      const exportData = () => {
+        const data = {
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          todos: todos.value,
+          bills: bills.value,
+          theme: theme.value,
+        };
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        const date = new Date().toISOString().slice(0, 10);
+        a.href = url;
+        a.download = `todo-backup-${date}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+      };
+
+      // 导入：触发隐藏的 file input
+      const triggerImport = () => {
+        if (fileInput.value) fileInput.value.click();
+      };
+
+      // 导入：读取文件、解析、写回 Supabase 云端
+      const importData = (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (!parsed.todos || !parsed.bills) throw new Error('格式不正确');
+
+            // 写回云端待办（清除 id 让 Supabase 重新生成）
+            const todosToImport = parsed.todos.map(t => ({ text: t.text, done: t.done }));
+            const { error: todoErr } = await sb.from('todos').insert(todosToImport);
+            if (todoErr) throw new Error('待办导入失败: ' + todoErr.message);
+
+            // 写回云端账单
+            const billsToImport = parsed.bills.map(b => ({ cat: b.cat, amount: b.amount, hour: b.hour, ts: b.ts }));
+            const { error: billErr } = await sb.from('bills').insert(billsToImport);
+            if (billErr) throw new Error('账单导入失败: ' + billErr.message);
+
+            // 刷新界面
+            await loadCloudData();
+            alert('✅ 数据恢复成功！');
+          } catch (err) {
+            alert('❌ 导入失败：' + err.message);
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      };
+      // ===== 备份结束 =====
+
       return {
         newTodo, filter, tabs, todos, theme,
         addTodo, toggle, remove, toggleTheme,
@@ -921,6 +1226,8 @@
         billModalOpen, billForm, billCategories: BILL_CATEGORIES,
         todayBills, billTotal, openBillModal, closeBillModal,
         addBill, removeBill, catEmoji, catLabel, formatTime,
+        fileInput, exportData, triggerImport, importData,
+        user, isLoginMode, authEmail, authPassword, authError, showPassword, handleAuth, logout,
       };
     },
   }).mount('#app');
