@@ -179,8 +179,8 @@ create policy "bills_delete_own" on public.bills for delete using (auth.uid() = 
 1. Vue 挂载，执行 `setup()`：创建 Supabase 客户端、注册 `onAuthStateChange` 监听。
 2. `onMounted`：应用本地主题；调用 `sb.auth.getSession()` 尝试恢复刷新前的登录会话。
 3. `onAuthStateChange` 同时会在 `INITIAL_SESSION` / `SIGNED_IN` / `TOKEN_REFRESHED` / `SIGNED_OUT` 时触发，统一维护 `user`。
-4. 一旦存在 `session.user`：调用 `loadCloudData()`，依次拉取当前用户的 `todos`（按 `created_at` 倒序）和 `bills`（按 `ts` 倒序）。
-5. 之后所有增删改都通过 `sb.from(...)` 走云端；成功后再更新本地 `ref`，失败用 `alert` 提示。
+4. 一旦存在 `session.user`：调用 `ensureCloudData()`（内部复用进行中的加载 Promise），依次拉取当前用户的 `todos`（按 `created_at` 倒序）和 `bills`（按 `ts` 倒序）。
+5. 之后所有增删改都通过 `sb.from(...)` 走云端；成功后再更新本地 `ref`，失败用应用内 Toast 提示（错误信息经 `translateError()` 中文化）。
 
 ---
 
@@ -330,10 +330,11 @@ order by table_name, grantee, privilege_type;
 - **导出 `exportData()`**：把当前内存中的 `{ version, exportedAt, todos, bills, theme }` 序列化为 JSON，通过 `Blob` + 临时 `<a download>` 下载 `todo-backup-YYYY-MM-DD.json`。
 - **导入 `importData()`**：
   1. 隐藏的 `<input type="file" accept=".json">` 选文件，`FileReader` 读取文本并 `JSON.parse`。
-  2. 校验存在 `todos` 与 `bills` 数组。
-  3. 去除原 `id`，仅取业务字段，批量 `insert` 到云端（`user_id` 由默认值填充）。
-  4. 重新 `loadCloudData()` 刷新，提示成功；文件输入框复位以便重复选择同一文件。
-- 注意：当前导入是**追加**而非覆盖，重复导入同一文件会产生重复记录。
+  2. 校验存在 `todos` 与 `bills` 数组（仅支持当前版本导出格式，不再兼容旧 localStorage 结构）。
+  3. 按业务键与当前云端数据去重：待办 `text|done`、账单 `cat|amount|hour|ts`（比较前做数值归一化）。
+  4. 弹出应用内确认弹窗，展示「备份条数 / 预计新增 / 跳过重复」；用户确认后去除原 `id`，仅取业务字段批量 `insert` 到云端（`user_id` 由默认值填充）。
+  5. `ensureCloudData()` 重新加载，Toast 汇报新增与跳过数量；文件输入框立即复位以便重复选择同一文件。
+- 注意：导入为**追加**而非覆盖；与现有数据业务键相同的记录会被跳过，因此重复导入同一文件不会产生重复行。
 
 ---
 
@@ -350,58 +351,58 @@ order by table_name, grantee, privilege_type;
 
 ---
 
-## 10. 已知问题与改进清单
+## 10. 已知问题与改进清单（处理记录）
 
-> 以下为代码评审结论，**当前版本尚未修改**，按优先级排列。
+> 2027-01-01 评审出的 11 项，已在 `feature_FixBug` 分支按用户确认的方案处理；标注「已修复」的条目随该分支合并后生效。
 
 ### P0 — 影响核心可用性
 
-1. **数据库授权 / 默认值 SQL 需确认已执行**
-   现象：添加待办或记账弹窗 `permission denied for table ...`，或授权后再报 RLS / `user_id` 错误。
-   处理：执行第 4.3 节脚本（或其中 GRANT + DEFAULT + POLICY 三段），并用 6.3 节只读 SQL 自检。
+1. **数据库授权 / 默认值 SQL** —— ✅ 已完成并验证（2027-01-01）
+   `supabase-setup.sql`（含 GRANT + `user_id DEFAULT auth.uid()` + RLS 策略）已在 Supabase SQL Editor 执行成功（`Success. No rows returned`），并通过端到端验证：添加待办、记账、刷新持久化、删除落库均正常，无 `permission denied`。
 
-2. **金额 / 时间字段的运行时类型风险（潜在渲染崩溃）**
-   PostgREST 对 `numeric`、`bigint` 不保证始终以 JS `number` 返回（可能是字符串）。账单模板中直接调用了 `b.amount.toFixed(2)`（`index.html` 账单列表处），若 `amount` 为字符串会抛 `toFixed is not a function`。
-   建议：
-   - 模板统一改为 `Number(b.amount).toFixed(2)`；
-   - 在 `loadCloudData()` 拉取后做一次归一化：`amount: Number(x.amount)`、`hour: Number(x.hour)`、`ts: Number(x.ts)`、`done: Boolean(x.done)`。
+2. **金额 / 时间字段类型风险** —— ✅ 已修复
+   - 模板改为 `Number(b.amount).toFixed(2)`；
+   - 新增 `normTodo` / `normBill`，在 `loadCloudData()` 与插入返回处统一归一化：`amount / hour / ts → Number`、`done → Boolean`，杜绝 `toFixed is not a function` 与小时字符串拼接。
 
 ### P1 — 体验 / 数据迁移
 
-3. **邮箱确认链接打不开**：默认 `Site URL` 是 `http://localhost:3000`，与实际 `127.0.0.1:5500` 不符。按 4.4 关闭邮箱验证或修正回调地址。
+3. **邮箱确认链接打不开** —— ✅ 按用户决策处理：已在 Supabase 后台关闭 **Confirm email**，注册即登录，无需邮件回调；本地 `127.0.0.1:5500` 与线上部署均不受 Site URL 回调影响。
 
-4. **注册成功后的引导不连贯**：开启邮箱验证时，注册后停留在注册模式、密码未清空，也没有「去登录」的明确引导（当前靠用户手动切回登录）；关闭邮箱验证时，弹窗仍提示去查邮箱，文案有误导。建议根据 `signUp` 返回的 `session` 是否存在给出不同提示，并在需要验证时自动切回登录模式。
+4. **注册成功引导不连贯** —— ✅ 已修复
+   `handleAuth` 现在根据 `signUp` 返回的 `data.session` 分支处理：已关闭确认时显示「注册成功，正在进入…」并由 `onAuthStateChange` 自动进入；仍需确认时清空密码、自动切回登录模式并在表单内显示提示条（不再使用浏览器 alert）。
 
-5. **页脚文案过时**：主界面底部仍写着「数据保存在本地浏览器中」，迁移 Supabase 后业务数据已在云端，应改为「数据由 Supabase 云端同步，主题保存在本地」之类。
+5. **页脚文案过时** —— ✅ 已修复：改为「Powered by Vue 3 + Supabase · 数据云端同步 · 主题偏好保存在本地」。
 
-6. **旧版本地数据不会自动上云，且旧备份格式不兼容**：
-   - 旧版本待办 / 账单存于 localStorage 键 `vue-todo-list`、`vue-todo-bills`，新版不再读取，升级后界面会是空的（旧数据仍在浏览器中，未删除）。
-   - 旧版「导出备份」结构为 `{ data: { 'vue-todo-list': [...], 'vue-todo-bills': [...] } }`，而新版导入要求顶层 `{ todos, bills }`，直接导入旧文件会提示「格式不正确」。
-   建议：导入函数兼容两种格式（检测 `parsed.data` 并映射旧键），或提供一次性「迁移本地数据到云端」按钮。
+6. **旧版本地数据 / 旧备份** —— ✅ 按用户决策处理：不做旧格式兼容与迁移，统一使用最新云端版本。
+   已删除仓库内的旧练习 / 导出文件 `note.txt`、`my bills/bills.csv`（`.gitignore` 规则保留，防止再次误提交）；下载目录未发现旧 `todo-backup-*.json`。
+   注意：个别浏览器 localStorage 中可能仍残留旧键 `vue-todo-list`、`vue-todo-bills`，新版代码不再读取它们，属无害残留；如需彻底清除，可在站点 DevTools → Application → Local Storage 中删除。
 
 ### P2 — 健壮性 / 工程化
 
-7. **SDK 加载失败时容错不完整**：虽然初始化处对 `window.supabase` 做了判空并把客户端命名为 `sb`，但 `setup()` 顶层无条件执行 `sb.auth.onAuthStateChange(...)`，一旦 CDN 失败使 `sb === null`，仍会抛 TypeError 导致整个 Vue 应用挂载失败。建议在 `sb` 为空时提前渲染「网络 / SDK 加载失败」提示并 return。
+7. **SDK 加载失败容错** —— ✅ 已修复：Vue 或 Supabase SDK 任一 CDN 加载失败时，不再白屏 / 裸显 `{{ }}`，而是向 `#app` 渲染中文错误卡片与「刷新重试」按钮。
 
-8. **`loadCloudData()` 可能重复触发**：`onAuthStateChange` 的 `INITIAL_SESSION` 与 `onMounted` 的 `getSession()` 在刷新时各触发一次加载，产生重复请求（结果为全量替换，不会造成重复数据，但有冗余）。可加一个「已加载 / 加载中」标记去重。
+8. **`loadCloudData()` 重复触发** —— ✅ 已修复：新增 `ensureCloudData()` 与进行中 Promise 复用，`INITIAL_SESSION` 与 `getSession()` 的并发首载合并为一次请求。
 
-9. **导入为追加模式且不去重**：重复导入同一 JSON 会在云端产生重复行；缺少覆盖 / 合并策略与导入前确认。
+9. **导入不去重 / 无确认** —— ✅ 已修复：导入前用 Vue 确认弹窗（非浏览器 confirm）展示新增 / 重复数量，按业务键去重（待办 `text|done`，账单 `cat|amount|hour|ts`，比较前数值归一化），完成后 Toast 汇报「新增 a 条，跳过重复 b 条」；导入为追加模式，不覆盖现有数据。
 
-10. **错误提示未中文化、缺少提交中状态**：当前直接展示 Supabase 英文错误（如 `Invalid login credentials`、`JWT expired`）；登录 / 注册 / 写入按钮也没有 loading 与防重复点击。
+10. **错误中文化与提交状态** —— ✅ 已修复：
+    - 新增 `translateError()`，覆盖凭证错误、邮箱未验证、重复注册、密码长度、邮箱格式、网络失败、JWT 过期、RLS 权限、唯一约束等常见错误；
+    - 登录 / 注册按钮有 `authLoading` 禁用态与「处理中…」文案；待办、账单提交有 `todoSaving` / `billSaving` 防重入；
+    - 所有 `alert()` / `confirm()` 均替换为应用内 **Toast 轻提示** 与 **Promise 化确认弹窗**（深色 / 浅色主题自适应）。
 
-11. **开源前的凭证与多租户问题**：`SUPABASE_URL` 与 publishable key 当前硬编码在 `index.html`。publishable/anon key 本身可公开（安全依赖 RLS，**绝不能把 `service_role` key 放进前端或提交到仓库**），但开源后所有使用者会连接**同一个** Supabase 项目、共享同一免费额度。建议改为 `config.js`（提供 `config.example.js`，真实 `config.js` 加入 `.gitignore`）或在文档中明确「使用者需自行创建 Supabase 项目并替换配置」。
+11. **凭证与多租户** —— ✅ 按用户决策保持现状：本项目定位为**多人共用同一个 Supabase 项目**，所有用户数据集中存储，依靠 RLS（`auth.uid() = user_id`）实现用户间隔离。publishable key 本身为浏览器端公开密钥，可随仓库公开；红线仍是 `service_role` / 数据库密码 / `.env` 不得入库（已扫描全部 git 历史，无泄露）。二次分发者若希望数据独立，可自行创建 Supabase 项目并替换 `index.html` 顶部的 `SUPABASE_URL` / `SUPABASE_ANON_KEY`，执行 `supabase-setup.sql`。
 
 ---
 
 ## 11. 开源发布清单
 
-- [ ] 所有表已启用 RLS，且策略覆盖 SELECT / INSERT / UPDATE / DELETE。
-- [ ] 只在前端使用 anon/publishable key；仓库历史中不含 `service_role`、数据库密码、`.env`。
-- [ ] 文档说明使用者需自备 Supabase 项目并执行初始化 SQL、替换两个常量（或使用 `config.js`）。
-- [ ] 部署到 GitHub Pages / Vercel / Netlify 后，在 Supabase **Authentication → URL Configuration** 更新 `Site URL` 与 `Redirect URLs` 为线上域名。
-- [ ] 处理第 10 节 P0 / P1 问题（尤其是金额类型归一化、旧备份兼容、过时文案）。
+- [x] 所有表已启用 RLS，且策略覆盖 SELECT / INSERT / UPDATE / DELETE（2027-01-01 已执行 `supabase-setup.sql` 并端到端验证）。
+- [x] 只在前端使用 anon/publishable key；仓库历史中不含 `service_role`、数据库密码、`.env`（已全历史扫描确认）。
+- [x] 第 10 节 P0/P1/P2 评审问题已在 `feature_FixBug` 分支处理（金额归一化、注册引导、文案、容错、重复加载、导入确认去重、中文化与防重入等）。
+- [x] `.gitignore` 已忽略本地配置与敏感 / 工具产物（`.env*`、`config.js`、`*.pem/*.key`、`.trae/`、`.screenshots/`、日志、系统文件、`node_modules/`、`note.txt`、`my bills/`）。
+- [ ] 文档说明二次部署者可自备 Supabase 项目并执行初始化 SQL、替换两个常量（见第 4 章与第 10 节第 11 条）。
+- [ ] 部署到 GitHub Pages / Vercel / Netlify 后，如启用邮箱验证，需在 Supabase **Authentication → URL Configuration** 更新 `Site URL` 与 `Redirect URLs` 为线上域名（当前项目已关闭邮箱确认，非必需）。
 - [ ] 为项目补充开源 License（如 MIT）。
-- [ ] 确认 `.gitignore` 已忽略本地配置与敏感文件（当前含 `.env`、`note.txt`、`my bills/`）。
 
 ---
 

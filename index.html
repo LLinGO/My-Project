@@ -708,6 +708,138 @@
     border-color: var(--danger);
     color: var(--danger);
   }
+
+  /* ===== 全局 Toast 轻提示（替代浏览器 alert） ===== */
+  .toast-stack {
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 300;
+    width: min(92vw, 420px);
+    pointer-events: none;
+  }
+  .toast-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+  .toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    backdrop-filter: blur(18px);
+    -webkit-backdrop-filter: blur(18px);
+    color: var(--text);
+    font-size: 13.5px;
+    line-height: 1.55;
+    padding: 11px 16px;
+    border-radius: 12px;
+    box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
+    cursor: pointer;
+    word-break: break-word;
+  }
+  .toast-success { border-color: rgba(66, 211, 146, 0.55); }
+  .toast-error { border-color: rgba(255, 107, 107, 0.6); }
+  .toast-icon { flex: none; }
+  .toast-enter-active, .toast-leave-active { transition: opacity 0.3s ease, transform 0.3s ease; }
+  .toast-enter-from { opacity: 0; transform: translateY(-14px); }
+  .toast-leave-to { opacity: 0; transform: translateY(-8px); }
+  .toast-move { transition: transform 0.3s ease; }
+
+  /* ===== 全局确认弹窗（替代浏览器 confirm） ===== */
+  .ui-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 400;
+    background: rgba(0, 0, 0, 0.45);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .ui-modal {
+    width: 100%;
+    max-width: 400px;
+    background: var(--card);
+    border: 1px solid var(--card-border);
+    border-radius: 18px;
+    padding: 26px 24px 22px;
+    backdrop-filter: blur(20px);
+    -webkit-backdrop-filter: blur(20px);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.35);
+    animation: ui-pop 0.22s ease;
+  }
+  @keyframes ui-pop {
+    from { opacity: 0; transform: scale(0.94) translateY(8px); }
+    to { opacity: 1; transform: none; }
+  }
+  .ui-modal-title { font-size: 17px; font-weight: 700; color: var(--text); margin-bottom: 10px; }
+  .ui-modal-message {
+    font-size: 13.5px;
+    color: var(--text-dim);
+    line-height: 1.75;
+    white-space: pre-line;
+    margin-bottom: 22px;
+  }
+  .ui-modal-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .ui-btn {
+    border: none;
+    border-radius: 10px;
+    padding: 9px 20px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    color: #0b2231;
+    background: linear-gradient(135deg, var(--vue-green), var(--vue-green-dark));
+    box-shadow: 0 4px 14px rgba(66, 211, 146, 0.28);
+    transition: transform 0.18s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+  }
+  .ui-btn:hover { transform: translateY(-1px); }
+  .ui-btn:active { transform: scale(0.97); }
+  .ui-btn-ghost {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--card-border);
+    box-shadow: none;
+    font-weight: 500;
+  }
+  .ui-btn-ghost:hover { color: var(--text); border-color: var(--text-dim); }
+  .ui-btn-danger {
+    color: #fff;
+    background: linear-gradient(135deg, #ff7a7a, var(--danger));
+    box-shadow: 0 4px 14px rgba(231, 76, 60, 0.3);
+  }
+
+  /* 登录表单内的提示条（注册成功引导等） */
+  .login-notice {
+    margin-top: 12px;
+    font-size: 12.5px;
+    line-height: 1.65;
+    color: var(--vue-green);
+    background: rgba(66, 211, 146, 0.1);
+    border: 1px solid rgba(66, 211, 146, 0.32);
+    border-radius: 10px;
+    padding: 9px 12px;
+    text-align: center;
+  }
+
+  /* 提交中的按钮禁用态 */
+  .login-btn:disabled,
+  .add-btn:disabled,
+  .bill-add-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none !important;
+    box-shadow: none !important;
+  }
 </style>
 </head>
 <body>
@@ -730,8 +862,11 @@
         <button type="button" class="pwd-toggle" @click="showPassword = !showPassword" :title="showPassword ? '隐藏密码' : '显示密码'">{{ showPassword ? '🙈' : '👁️' }}</button>
       </div>
 
-      <button class="login-btn" @click="handleAuth">{{ isLoginMode ? '登 录' : '注 册' }}</button>
+      <button class="login-btn" :disabled="authLoading" @click="handleAuth">
+        {{ authLoading ? '处理中…' : (isLoginMode ? '登 录' : '注 册') }}
+      </button>
 
+      <div class="login-notice" v-if="authNotice">{{ authNotice }}</div>
       <div class="login-error" v-if="authError">{{ authError }}</div>
 
       <div class="login-switch">
@@ -798,7 +933,7 @@
         @keyup.enter="addTodo"
         placeholder="要做点什么？回车快速添加～"
       />
-      <button class="add-btn" @click="addTodo">添加</button>
+      <button class="add-btn" :disabled="todoSaving" @click="addTodo">{{ todoSaving ? '添加中…' : '添加' }}</button>
     </div>
 
     <!-- 过滤 -->
@@ -836,7 +971,7 @@
       <p>这里空空如也，开始添加第一条待办吧</p>
     </div>
 
-    <p class="footer-tip">Powered by Vue 3 · 数据保存在本地浏览器中</p>
+    <p class="footer-tip">Powered by Vue 3 + Supabase · 数据云端同步 · 主题偏好保存在本地</p>
 
     <!-- 数据备份 -->
     <div class="backup-bar">
@@ -892,7 +1027,7 @@
           </div>
         </div>
 
-        <button class="bill-add-btn" @click="addBill">＋ 记一笔</button>
+        <button class="bill-add-btn" :disabled="billSaving" @click="addBill">{{ billSaving ? '保存中…' : '＋ 记一笔' }}</button>
 
         <!-- 今日汇总 + 列表 -->
         <div class="bill-total">
@@ -907,7 +1042,7 @@
               <div>{{ catLabel(b.cat) }} · {{ b.hour }}:00-{{ b.hour + 1 }}:00</div>
               <div class="bill-item-time">{{ formatTime(b.ts) }}</div>
             </div>
-            <span class="bill-item-amount">¥{{ b.amount.toFixed(2) }}</span>
+            <span class="bill-item-amount">¥{{ Number(b.amount).toFixed(2) }}</span>
             <button class="bill-item-del" @click="removeBill(b)">✕</button>
           </li>
         </ul>
@@ -915,10 +1050,53 @@
       </div>
     </div>
     </template>
+
+    <!-- 全局 Toast 轻提示 -->
+    <div class="toast-stack">
+      <transition-group name="toast" tag="div" class="toast-group">
+        <div
+          v-for="t in toasts"
+          :key="t.id"
+          class="toast"
+          :class="'toast-' + t.type"
+          @click="dismissToast(t.id)"
+        >
+          <span class="toast-icon">{{ t.type === 'success' ? '✅' : (t.type === 'error' ? '⚠️' : 'ℹ️') }}</span>
+          <span class="toast-msg">{{ t.message }}</span>
+        </div>
+      </transition-group>
+    </div>
+
+    <!-- 全局确认弹窗 -->
+    <div class="ui-overlay" v-if="confirmState.open" @click.self="cancelConfirm">
+      <div class="ui-modal" role="dialog" aria-modal="true">
+        <div class="ui-modal-title">{{ confirmState.title }}</div>
+        <div class="ui-modal-message">{{ confirmState.message }}</div>
+        <div class="ui-modal-actions">
+          <button class="ui-btn ui-btn-ghost" @click="cancelConfirm">{{ confirmState.cancelText }}</button>
+          <button class="ui-btn" :class="{ 'ui-btn-danger': confirmState.danger }" @click="acceptConfirm">{{ confirmState.confirmText }}</button>
+        </div>
+      </div>
+    </div>
   </div>
 
 <script>
-  const { createApp, ref, computed, onMounted, watch } = Vue;
+  // ===== CDN 兜底：Vue 或 Supabase SDK 加载失败时给出可读提示，避免白屏 / {{ }} 裸显 =====
+  const showFatalError = (icon, title, desc) => {
+    const appEl = document.getElementById('app');
+    if (!appEl) return;
+    appEl.innerHTML =
+      '<div style="max-width:420px;margin:12vh auto;padding:34px 28px;text-align:center;'
+      + 'font-family:\'Inter\',\'PingFang SC\',\'Microsoft YaHei\',Arial,sans-serif;'
+      + 'background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);'
+      + 'border-radius:18px;color:#e9e9e9;backdrop-filter:blur(16px);">'
+      + '<div style="font-size:42px;line-height:1;margin-bottom:14px">' + icon + '</div>'
+      + '<div style="font-size:18px;font-weight:700;margin-bottom:8px">' + title + '</div>'
+      + '<div style="font-size:13px;opacity:.72;line-height:1.8">' + desc + '</div>'
+      + '<button onclick="location.reload()" style="margin-top:18px;border:none;border-radius:10px;'
+      + 'padding:10px 26px;font-size:14px;font-weight:600;color:#0b2231;cursor:pointer;'
+      + 'background:linear-gradient(135deg,#42d392,#36a373)">刷新重试</button></div>';
+  };
 
   // ===== Supabase 客户端初始化 =====
   const SUPABASE_URL = 'https://slszotbniouxeyjhzxya.supabase.co';
@@ -932,9 +1110,78 @@
     console.error('Supabase SDK 加载失败，请检查网络或 CDN 地址');
   }
 
+  if (!window.Vue || !window.Vue.createApp) {
+    showFatalError('🌿', '页面资源加载失败', 'Vue 未能从 CDN 加载，可能是网络问题。<br>请检查网络后点击下方按钮重试。');
+  } else if (!sb) {
+    showFatalError('☁️', '云端资源加载失败', 'Supabase SDK 未能从 CDN 加载，登录与数据同步暂不可用。<br>请检查网络后点击下方按钮重试。');
+  } else {
+  const { createApp, ref, computed, onMounted, watch } = Vue;
+
   createApp({
     setup() {
       const THEME_KEY = 'vue-todo-theme';
+
+      // ===== 全局 Toast 轻提示（替代浏览器 alert） =====
+      const toasts = ref([]);
+      let toastSeq = 0;
+      const dismissToast = (id) => {
+        toasts.value = toasts.value.filter((t) => t.id !== id);
+      };
+      const showToast = (message, type = 'info', duration = 2800) => {
+        const id = ++toastSeq;
+        toasts.value.push({ id, message: String(message), type });
+        if (duration > 0) setTimeout(() => dismissToast(id), duration);
+      };
+
+      // ===== 全局确认弹窗（Promise 化，替代 window.confirm） =====
+      const confirmState = ref({
+        open: false, title: '请确认', message: '',
+        confirmText: '确定', cancelText: '取消', danger: false,
+      });
+      let confirmResolver = null;
+      const askConfirm = (opts) => new Promise((resolve) => {
+        confirmState.value = {
+          open: true,
+          title: '请确认',
+          message: '',
+          confirmText: '确定',
+          cancelText: '取消',
+          danger: false,
+          ...opts,
+        };
+        confirmResolver = resolve;
+      });
+      const acceptConfirm = () => {
+        confirmState.value.open = false;
+        if (confirmResolver) confirmResolver(true);
+        confirmResolver = null;
+      };
+      const cancelConfirm = () => {
+        confirmState.value.open = false;
+        if (confirmResolver) confirmResolver(false);
+        confirmResolver = null;
+      };
+
+      // ===== Supabase 常见错误 → 中文提示 =====
+      const translateError = (msg) => {
+        if (!msg) return '操作失败，请稍后重试';
+        const m = String(msg);
+        const rules = [
+          [/Invalid login credentials/i, '邮箱或密码错误'],
+          [/Email not confirmed/i, '邮箱尚未验证，请先完成邮箱验证'],
+          [/User already registered/i, '该邮箱已注册，请直接登录'],
+          [/Password should be at least/i, '密码至少需要 6 位'],
+          [/Unable to validate email|invalid email/i, '邮箱格式不正确'],
+          [/Failed to fetch|NetworkError|load failed|network/i, '网络连接失败，请检查网络后重试'],
+          [/JWT expired|invalid JWT|token is expired/i, '登录已过期，请重新登录'],
+          [/permission denied|row-level security|violates row-level security/i, '没有操作权限，请重新登录后再试'],
+          [/duplicate key|unique constraint/i, '数据已存在，请勿重复提交'],
+        ];
+        for (const [re, zh] of rules) {
+          if (re.test(m)) return zh;
+        }
+        return m;
+      };
 
       // ===== 认证状态 =====
       const user = ref(null);
@@ -942,41 +1189,65 @@
       const authEmail = ref('');
       const authPassword = ref('');
       const authError = ref('');
+      const authNotice = ref('');
+      const authLoading = ref(false);
       const showPassword = ref(false);
 
       // 登录 / 注册
       const handleAuth = async () => {
+        if (authLoading.value) return;
         authError.value = '';
+        authNotice.value = '';
         const email = authEmail.value.trim();
         const password = authPassword.value;
         if (!email || !password) { authError.value = '请填写邮箱和密码'; return; }
         if (password.length < 6) { authError.value = '密码至少 6 位'; return; }
 
-        if (isLoginMode.value) {
-          const { error } = await sb.auth.signInWithPassword({ email, password });
-          if (error) { authError.value = error.message; return; }
-        } else {
-          const { error } = await sb.auth.signUp({ email, password });
-          if (error) { authError.value = error.message; return; }
-          alert('注册成功！\n\n如果 Supabase 开启了邮箱验证，请去邮箱点确认链接。\n若确认链接打不开，可在 Supabase 后台 Authentication → Sign In/Providers → Email 中关闭 "Confirm email"，然后直接登录。');
+        authLoading.value = true;
+        try {
+          if (isLoginMode.value) {
+            const { error } = await sb.auth.signInWithPassword({ email, password });
+            if (error) { authError.value = translateError(error.message); return; }
+            showToast('登录成功，欢迎回来 👋', 'success');
+          } else {
+            const { data, error } = await sb.auth.signUp({ email, password });
+            if (error) { authError.value = translateError(error.message); return; }
+            // 注册成功后清空密码，避免明文残留
+            authPassword.value = '';
+            if (data.session) {
+              // Supabase 已关闭邮箱确认：onAuthStateChange 会自动进入主应用
+              authNotice.value = '注册成功，正在进入…';
+            } else {
+              // 仍开启邮箱确认：引导用户去查收邮件，并切回登录模式
+              isLoginMode.value = true;
+              authNotice.value = '注册成功！确认邮件已发送，请查收邮箱并完成验证后登录。';
+            }
+          }
+        } catch (err) {
+          authError.value = translateError(err && err.message);
+        } finally {
+          authLoading.value = false;
         }
       };
 
       // 退出登录
       const logout = async () => {
-        await sb.auth.signOut();
+        const { error } = await sb.auth.signOut();
+        if (error) { showToast('退出失败：' + translateError(error.message), 'error'); return; }
         user.value = null;
         todos.value = [];
         bills.value = [];
+        showToast('已退出登录', 'info', 1600);
       };
 
       // 监听登录状态变化（页面刷新后自动恢复会话）
       sb.auth.onAuthStateChange((event, session) => {
         user.value = session?.user || null;
-        if (session?.user) loadCloudData();
+        if (session?.user) ensureCloudData();
       });
 
       const newTodo = ref('');
+      const todoSaving = ref(false);
       const filter = ref('all');
       const theme = ref('dark');
       const tabs = [
@@ -1001,6 +1272,7 @@
         amount: null,
         hour: new Date().getHours(),
       });
+      const billSaving = ref(false);
 
       const catEmoji = (key) => (BILL_CATEGORIES.find(c => c.key === key) || {}).emoji || '🧾';
       const catLabel = (key) => (BILL_CATEGORIES.find(c => c.key === key) || {}).label || key;
@@ -1037,21 +1309,30 @@
       const closeBillModal = () => { billModalOpen.value = false; };
 
       const addBill = async () => {
+        if (billSaving.value) return;
         const amount = Number(billForm.value.amount);
-        if (!amount || amount <= 0) { alert('请填写有效金额'); return; }
-        const newBill = {
-          cat: billForm.value.cat,
-          amount,
-          hour: Number(billForm.value.hour),
-          ts: Date.now(),
-        };
-        const { data, error } = await sb
-          .from('bills')
-          .insert([newBill])
-          .select();
-        if (error) { alert('记账失败: ' + error.message); return; }
-        bills.value.unshift(data[0]);
-        billForm.value.amount = null;
+        if (!amount || amount <= 0) { showToast('请填写有效金额', 'error'); return; }
+        billSaving.value = true;
+        try {
+          const newBill = {
+            cat: billForm.value.cat,
+            amount,
+            hour: Number(billForm.value.hour),
+            ts: Date.now(),
+          };
+          const { data, error } = await sb
+            .from('bills')
+            .insert([newBill])
+            .select();
+          if (error) { showToast('记账失败：' + translateError(error.message), 'error', 4000); return; }
+          bills.value.unshift(normBill(data[0]));
+          billForm.value.amount = null;
+          showToast('已记一笔', 'success', 1500);
+        } catch (err) {
+          showToast('记账失败：' + translateError(err && err.message), 'error', 4000);
+        } finally {
+          billSaving.value = false;
+        }
       };
 
       const removeBill = async (item) => {
@@ -1059,10 +1340,22 @@
           .from('bills')
           .delete()
           .eq('id', item.id);
-        if (error) { alert('删除失败: ' + error.message); return; }
+        if (error) { showToast('删除失败：' + translateError(error.message), 'error'); return; }
         bills.value = bills.value.filter(b => b.id !== item.id);
+        showToast('账单已删除', 'info', 1500);
       };
       // ===== 账单结束 =====
+
+      // ===== 数据归一化 =====
+      // PostgREST 可能把 numeric/bigint 以字符串返回，统一转成前端需要的类型，
+      // 避免 b.amount.toFixed is not a function、b.hour + 1 变成字符串拼接等问题。
+      const normTodo = (t) => ({ ...t, done: !!t.done });
+      const normBill = (b) => ({
+        ...b,
+        amount: Number(b.amount),
+        hour: Number(b.hour),
+        ts: Number(b.ts),
+      });
 
       // ===== 从云端加载待办 + 账单 =====
       const loadCloudData = async () => {
@@ -1071,16 +1364,33 @@
           .from('todos')
           .select('*')
           .order('created_at', { ascending: false });
-        if (todoErr) { console.error('加载待办失败:', todoErr); return; }
-        todos.value = todoData || [];
+        if (todoErr) {
+          console.error('加载待办失败:', todoErr);
+          showToast('加载待办失败：' + translateError(todoErr.message), 'error');
+          return;
+        }
+        todos.value = (todoData || []).map(normTodo);
 
         // 加载账单
         const { data: billData, error: billErr } = await sb
           .from('bills')
           .select('*')
           .order('ts', { ascending: false });
-        if (billErr) { console.error('加载账单失败:', billErr); return; }
-        bills.value = billData || [];
+        if (billErr) {
+          console.error('加载账单失败:', billErr);
+          showToast('加载账单失败：' + translateError(billErr.message), 'error');
+          return;
+        }
+        bills.value = (billData || []).map(normBill);
+      };
+
+      // 合并并发的首次加载（onAuthStateChange 的 INITIAL_SESSION 与 onMounted 会同时触发）
+      let cloudLoadPromise = null;
+      const ensureCloudData = () => {
+        if (!cloudLoadPromise) {
+          cloudLoadPromise = loadCloudData().finally(() => { cloudLoadPromise = null; });
+        }
+        return cloudLoadPromise;
       };
 
       // 应用主题到 <html> 根节点
@@ -1106,7 +1416,7 @@
         const { data: { session } } = await sb.auth.getSession();
         if (session?.user) {
           user.value = session.user;
-          loadCloudData();
+          ensureCloudData();
         }
       });
 
@@ -1119,14 +1429,21 @@
       // ===== 待办 CRUD（云端） =====
       const addTodo = async () => {
         const text = newTodo.value.trim();
-        if (!text) return;
-        const { data, error } = await sb
-          .from('todos')
-          .insert([{ text, done: false }])
-          .select();
-        if (error) { alert('添加失败: ' + error.message); return; }
-        todos.value.unshift(data[0]);
-        newTodo.value = '';
+        if (!text || todoSaving.value) return;
+        todoSaving.value = true;
+        try {
+          const { data, error } = await sb
+            .from('todos')
+            .insert([{ text, done: false }])
+            .select();
+          if (error) { showToast('添加失败：' + translateError(error.message), 'error', 4000); return; }
+          todos.value.unshift(normTodo(data[0]));
+          newTodo.value = '';
+        } catch (err) {
+          showToast('添加失败：' + translateError(err && err.message), 'error', 4000);
+        } finally {
+          todoSaving.value = false;
+        }
       };
 
       const toggle = async (item) => {
@@ -1135,7 +1452,7 @@
           .from('todos')
           .update({ done: newDone })
           .eq('id', item.id);
-        if (error) { alert('更新失败: ' + error.message); return; }
+        if (error) { showToast('更新失败：' + translateError(error.message), 'error'); return; }
         item.done = newDone;
       };
 
@@ -1144,8 +1461,9 @@
           .from('todos')
           .delete()
           .eq('id', item.id);
-        if (error) { alert('删除失败: ' + error.message); return; }
+        if (error) { showToast('删除失败：' + translateError(error.message), 'error'); return; }
         todos.value = todos.value.filter((t) => t.id !== item.id);
+        showToast('待办已删除', 'info', 1500);
       };
 
       const doneCount = computed(() => todos.value.filter((t) => t.done).length);
@@ -1180,6 +1498,7 @@
         a.download = `todo-backup-${date}.json`;
         a.click();
         URL.revokeObjectURL(url);
+        showToast('备份文件已开始下载', 'success', 1800);
       };
 
       // 导入：触发隐藏的 file input
@@ -1187,50 +1506,115 @@
         if (fileInput.value) fileInput.value.click();
       };
 
-      // 导入：读取文件、解析、写回 Supabase 云端
+      // 导入：读取文件 → 格式校验 → Vue 确认弹窗 → 按键去重 → 写回 Supabase 云端
       const importData = (e) => {
         const file = e.target.files[0];
+        e.target.value = '';
         if (!file) return;
+
         const reader = new FileReader();
         reader.onload = async (ev) => {
+          let parsed;
           try {
-            const parsed = JSON.parse(ev.target.result);
-            if (!parsed.todos || !parsed.bills) throw new Error('格式不正确');
+            parsed = JSON.parse(ev.target.result);
+          } catch {
+            showToast('导入失败：文件不是有效的 JSON', 'error', 3600);
+            return;
+          }
 
-            // 写回云端待办（清除 id 让 Supabase 重新生成）
-            const todosToImport = parsed.todos.map(t => ({ text: t.text, done: t.done }));
-            const { error: todoErr } = await sb.from('todos').insert(todosToImport);
-            if (todoErr) throw new Error('待办导入失败: ' + todoErr.message);
+          const incomingTodos = Array.isArray(parsed && parsed.todos) ? parsed.todos : null;
+          const incomingBills = Array.isArray(parsed && parsed.bills) ? parsed.bills : null;
+          if (!incomingTodos || !incomingBills) {
+            showToast('导入失败：备份格式不正确，需包含 todos 与 bills 数组', 'error', 4200);
+            return;
+          }
 
-            // 写回云端账单
-            const billsToImport = parsed.bills.map(b => ({ cat: b.cat, amount: b.amount, hour: b.hour, ts: b.ts }));
-            const { error: billErr } = await sb.from('bills').insert(billsToImport);
-            if (billErr) throw new Error('账单导入失败: ' + billErr.message);
+          // 业务键去重（与当前云端内存数据比对，避免重复导入）
+          const todoKey = (t) => `${String(t.text == null ? '' : t.text).trim()}|${!!t.done}`;
+          const billKey = (b) => `${b.cat}|${Number(b.amount)}|${Number(b.hour)}|${Number(b.ts)}`;
+          const existTodoKeys = new Set(todos.value.map(todoKey));
+          const existBillKeys = new Set(bills.value.map(billKey));
 
-            // 刷新界面
-            await loadCloudData();
-            alert('✅ 数据恢复成功！');
+          const newTodos = [];
+          let dupTodos = 0;
+          for (const t of incomingTodos) {
+            const row = { text: String(t.text == null ? '' : t.text).trim(), done: !!t.done };
+            if (!row.text) continue;
+            const key = todoKey(row);
+            if (existTodoKeys.has(key)) { dupTodos++; continue; }
+            existTodoKeys.add(key);
+            newTodos.push(row);
+          }
+
+          const newBills = [];
+          let dupBills = 0;
+          for (const b of incomingBills) {
+            const row = {
+              cat: b.cat,
+              amount: Number(b.amount),
+              hour: Number(b.hour),
+              ts: Number(b.ts),
+            };
+            if (!row.cat || !Number.isFinite(row.amount) || row.amount <= 0
+                || !Number.isFinite(row.hour) || !Number.isFinite(row.ts)) continue;
+            const key = billKey(row);
+            if (existBillKeys.has(key)) { dupBills++; continue; }
+            existBillKeys.add(key);
+            newBills.push(row);
+          }
+
+          // 用 Vue 弹窗做二次确认（替代浏览器 confirm）
+          const ok = await askConfirm({
+            title: '确认导入备份？',
+            message:
+              `备份中含 ${incomingTodos.length} 条待办、${incomingBills.length} 笔账单。\n`
+              + `预计新增 ${newTodos.length} 条待办、${newBills.length} 笔账单；`
+              + `跳过重复 ${dupTodos + dupBills} 条。\n`
+              + `数据将追加到当前登录账号，不会覆盖现有数据。`,
+            confirmText: '开始导入',
+            cancelText: '取消',
+          });
+          if (!ok) return;
+
+          try {
+            if (newTodos.length) {
+              const { error } = await sb.from('todos').insert(newTodos);
+              if (error) throw new Error('待办导入失败：' + translateError(error.message));
+            }
+            if (newBills.length) {
+              const { error } = await sb.from('bills').insert(newBills);
+              if (error) throw new Error('账单导入失败：' + translateError(error.message));
+            }
+            await ensureCloudData();
+            showToast(
+              `导入完成：新增 ${newTodos.length} 条待办、${newBills.length} 笔账单，跳过重复 ${dupTodos + dupBills} 条`,
+              'success',
+              4200,
+            );
           } catch (err) {
-            alert('❌ 导入失败：' + err.message);
+            showToast(err.message || '导入失败', 'error', 4200);
           }
         };
         reader.readAsText(file);
-        e.target.value = '';
       };
       // ===== 备份结束 =====
 
       return {
         newTodo, filter, tabs, todos, theme,
-        addTodo, toggle, remove, toggleTheme,
+        addTodo, toggle, remove, toggleTheme, todoSaving,
         doneCount, activeCount, progress, filteredTodos,
-        billModalOpen, billForm, billCategories: BILL_CATEGORIES,
+        billModalOpen, billForm, billCategories: BILL_CATEGORIES, billSaving,
         todayBills, billTotal, openBillModal, closeBillModal,
         addBill, removeBill, catEmoji, catLabel, formatTime,
         fileInput, exportData, triggerImport, importData,
-        user, isLoginMode, authEmail, authPassword, authError, showPassword, handleAuth, logout,
+        user, isLoginMode, authEmail, authPassword, authError, authNotice, authLoading,
+        showPassword, handleAuth, logout,
+        toasts, dismissToast,
+        confirmState, acceptConfirm, cancelConfirm,
       };
     },
   }).mount('#app');
+  }
 </script>
 </body>
 </html>
