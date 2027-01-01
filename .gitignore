@@ -1,3 +1,39 @@
+# ===== 个人/本地数据（勿提交） =====
 note.txt
-.env
 my bills/
+
+# ===== 环境变量与密钥 =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+
+# 若未来把 Supabase 配置外置到 config.js（参考 README 第 10/11 节），
+# 真实配置不提交，只保留 config.example.js 作为模板
+config.js
+
+# ===== 编辑器 / 代理工具产物 =====
+.trae/
+.screenshots/
+.vscode/*
+!.vscode/extensions.json
+.idea/
+
+# ===== 日志与临时/备份文件 =====
+*.log
+*.tmp
+*.bak
+*.swp
+*~
+
+# ===== 操作系统文件 =====
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.DS_Store
+
+# ===== 依赖目录（当前为零构建项目，预留规则） =====
+node_modules/
